@@ -25,7 +25,7 @@ const MANIFEST = JSON.stringify({ name: "Food Date Tracker", short_name: "Food D
   background_color: "#f4f1ea", theme_color: "#2f5d3a",
   icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
           { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }] });
-const VERSION = "17";
+const VERSION = "18";
 const SESSION_TTL = 60 * 60 * 24 * 365; // stay logged in for a year, renewed whenever you use it
 
 export default {
@@ -438,7 +438,12 @@ details.help summary{cursor:pointer;font-weight:600;color:var(--main)}details.he
  <div class="tabs"><button data-tab="food" onclick="showTab('food')">🥫 Food</button><button data-tab="add" onclick="showTab('add')">➕ Add</button><button data-tab="group" onclick="showTab('group')">👥 Group</button><button data-tab="settings" onclick="showTab('settings')">⚙️ Settings</button></div>
  <section data-tab="food">
  <div class="card stats"><div class="stat"><b id="sTotal">0</b>items</div><div class="stat"><b id="sSoon">0</b><span id="sSoonLbl">within 2 months</span></div><div class="stat"><b id="sGone">0</b>expired</div></div>
- <div class="card"><input id="search" placeholder="Search..." style="width:100%;margin-bottom:10px" oninput="draw()"><div id="list"></div></div>
+ <div class="card"><div class="row" style="margin-bottom:10px"><input id="search" placeholder="Search..." style="flex:2;min-width:140px" oninput="draw()">
+  <select id="sortSel" onchange="setSort(this.value)" style="flex:1;min-width:150px" title="Sort by">
+   <option value="date">Sort: date (soonest first)</option><option value="date-late">Sort: date (latest first)</option>
+   <option value="az">Sort: A to Z</option><option value="za">Sort: Z to A</option>
+   <option value="new">Sort: newest added</option><option value="old">Sort: oldest added</option></select></div>
+  <div id="list"></div></div>
  </section>
  <section data-tab="add" hidden>
  <div class="card"><h2>Add food</h2><form class="add" id="f">
@@ -546,8 +551,15 @@ async function start(){showTab(localStorage.getItem('ftab')||'food');me=await ap
  if(!me.groups.find(g=>g.id===gid))gid=me.groups[0]?me.groups[0].id:'';drawGroups();if(gid)openGroup(gid)}
 function drawGroups(){$('groupSel').innerHTML=me.groups.map(g=>'<option value="'+g.id+'"'+(g.id===gid?' selected':'')+'>'+esc(g.name)+'</option>').join('')||'<option>No groups yet</option>'}
 async function openGroup(id){gid=id;localStorage.setItem('fgid',id);grp=await api('groups/'+id);draw();drawMembers()}
-function draw(){if(!grp)return;const q=$('search').value.toLowerCase();const items=grp.items;
- const s=[...items].sort((a,b)=>a.date.localeCompare(b.date));let soon=0,gone=0;
+let sortBy=localStorage.getItem('fsort')||'date';
+function setSort(v){sortBy=v;localStorage.setItem('fsort',v);draw()}
+function sortItems(items){const idx=new Map(items.map((x,k)=>[x,k]));const byName=(a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'})||a.date.localeCompare(b.date);
+ const byDate=(a,b)=>a.date.localeCompare(b.date)||byName(a,b);const l=[...items];
+ if(sortBy==='az')return l.sort(byName);if(sortBy==='za')return l.sort((a,b)=>byName(b,a));
+ if(sortBy==='new')return l.sort((a,b)=>idx.get(b)-idx.get(a));if(sortBy==='old')return l.sort((a,b)=>idx.get(a)-idx.get(b));
+ if(sortBy==='date-late')return l.sort((a,b)=>byDate(b,a));return l.sort(byDate)}
+function draw(){if(!grp)return;$('sortSel').value=sortBy;const q=$('search').value.toLowerCase();const items=grp.items;
+ const s=sortItems(items);let soon=0,gone=0;
  $('list').innerHTML=s.filter(i=>i.name.toLowerCase().includes(q)).map(i=>{const d=days(i.date);
   const c=d<0?'gone':d<=7?'week':d<=warnD()?'soon':'';const muted=(i.mutedBy||[]).includes(me.email);
   const l=d<0?'Expired '+(-d)+' days ago':d===0?'Today!':d+' days left';
