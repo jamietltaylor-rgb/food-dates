@@ -25,7 +25,7 @@ const MANIFEST = JSON.stringify({ name: "Food Date Tracker", short_name: "Food D
   background_color: "#f4f1ea", theme_color: "#2f5d3a",
   icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
           { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }] });
-const VERSION = "19";
+const VERSION = "20";
 const SESSION_TTL = 60 * 60 * 24 * 365; // stay logged in for a year, renewed whenever you use it
 
 export default {
@@ -404,7 +404,12 @@ button{background:var(--main);color:var(--on);border:0;cursor:pointer}button.gho
 .item{display:flex;align-items:center;gap:12px;padding:10px;border-radius:8px;margin-bottom:6px;border-left:6px solid #3a9d4f;background:var(--item)}
 .item.soon{border-color:#e0a100;background:var(--soon)}.item.week{border-color:#e06100;background:var(--week)}.item.gone{border-color:#c62828;background:var(--gone)}
 .item.person{border-color:#7a8ca0}
-.item .grow{flex:1}.item small{color:var(--muted)}.del{background:var(--ghost);color:var(--text);padding:6px 10px}
+.item .grow{flex:1}
+.foodgroup{border-radius:8px;margin-bottom:6px;border-left:6px solid #3a9d4f;background:var(--item)}
+.foodgroup.soon{border-color:#e0a100;background:var(--soon)}.foodgroup.week{border-color:#e06100;background:var(--week)}.foodgroup.gone{border-color:#c62828;background:var(--gone)}
+.foodgroup summary{display:flex;align-items:center;gap:12px;padding:10px;cursor:pointer;list-style:none}.foodgroup summary::-webkit-details-marker{display:none}
+.foodgroup summary small{color:var(--muted)}.foodgroup .chev{font-size:20px;transition:transform .2s}.foodgroup[open] .chev{transform:rotate(180deg)}
+.foodgroup .subs{padding:0 8px 8px 14px}.item.sub{margin-bottom:4px;background:var(--card)}.item small{color:var(--muted)}.del{background:var(--ghost);color:var(--text);padding:6px 10px}
 .stats{display:flex;gap:10px;flex-wrap:wrap}.stat{flex:1;min-width:110px;text-align:center}.stat b{display:block;font-size:24px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.col{display:flex;flex-direction:column;gap:8px}
 .msg{color:var(--main);margin-top:8px}.bad{color:#c62828}
@@ -572,13 +577,25 @@ function sortItems(items){const idx=new Map(items.map((x,k)=>[x,k]));const byNam
  if(sortBy==='az')return l.sort(byName);if(sortBy==='za')return l.sort((a,b)=>byName(b,a));
  if(sortBy==='new')return l.sort((a,b)=>idx.get(b)-idx.get(a));if(sortBy==='old')return l.sort((a,b)=>idx.get(a)-idx.get(b));
  if(sortBy==='date-late')return l.sort((a,b)=>byDate(b,a));return l.sort(byDate)}
+function cls(d){return d<0?'gone':d<=7?'week':d<=warnD()?'soon':''}
+function left(d){return d<0?'Expired '+(-d)+' days ago':d===0?'Today!':d+' days left'}
+function fdate(x){return new Date(x+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}
+function rowHtml(i,inGroup){const d=days(i.date),muted=(i.mutedBy||[]).includes(me.email);
+ return '<div class="item '+cls(d)+(inGroup?' sub':'')+'"><div class="grow">'+(inGroup?'<b>×'+i.qty+'</b> · '+fdate(i.date):'<b>'+esc(i.name)+'</b> ×'+i.qty)+'<br><small>'+(inGroup?'':fdate(i.date)+' · ')+left(d)+(i.notes?' · '+esc(i.notes):'')+(i.by?' · added by '+esc(i.by):'')+(muted?' · <b>emails off</b>':'')+'</small></div>'+
+  '<button class="del" title="'+(muted?'Turn emails back on for this':'Stop emails for this')+'" data-id="'+i.id+'" onclick="muteItem(this.dataset.id,'+(!muted)+')">'+(muted?'🔕':'🔔')+'</button>'+
+  '<button class="del" title="Edit" data-id="'+i.id+'" onclick="editItem(this.dataset.id)">✏️</button><button class="del" data-id="'+i.id+'" onclick="delItem(this.dataset.id)">✓ Eaten</button></div>'}
+const openFood=new Set();
 function draw(){if(!grp)return;$('sortSel').value=sortBy;const q=$('search').value.toLowerCase();const items=grp.items;
- const s=sortItems(items);let soon=0,gone=0;
- $('list').innerHTML=s.filter(i=>i.name.toLowerCase().includes(q)).map(i=>{const d=days(i.date);
-  const c=d<0?'gone':d<=7?'week':d<=warnD()?'soon':'';const muted=(i.mutedBy||[]).includes(me.email);
-  const l=d<0?'Expired '+(-d)+' days ago':d===0?'Today!':d+' days left';
-  const date=new Date(i.date+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
-  return '<div class="item '+c+'"><div class="grow"><b>'+esc(i.name)+'</b> ×'+i.qty+'<br><small>'+date+' · '+l+(i.notes?' · '+esc(i.notes):'')+(i.by?' · added by '+esc(i.by):'')+(muted?' · <b>emails off</b>':'')+'</small></div><button class="del" title="'+(muted?'Turn emails back on for this':'Stop emails for this')+'" data-id="'+i.id+'" onclick="muteItem(this.dataset.id,'+(!muted)+')">'+(muted?'🔕':'🔔')+'</button><button class="del" title="Edit" data-id="'+i.id+'" onclick="editItem(this.dataset.id)">✏️</button><button class="del" data-id="'+i.id+'" onclick="delItem(this.dataset.id)">✓ Eaten</button></div>'}).join('')||'<p>No food added yet.</p>';
+ const s=sortItems(items).filter(i=>i.name.toLowerCase().includes(q));let soon=0,gone=0,html='';
+ if(sortBy==='az'||sortBy==='za'){const groups=new Map();
+  s.forEach(i=>{const k=i.name.trim().toLowerCase();if(!groups.has(k))groups.set(k,[]);groups.get(k).push(i)});
+  groups.forEach((list,k)=>{if(list.length===1){html+=rowHtml(list[0]);return}
+   list.sort((a,b)=>a.date.localeCompare(b.date));const first=list[0],d=days(first.date),total=list.reduce((a,b)=>a+(+b.qty||1),0);
+   html+='<details class="foodgroup '+cls(d)+'" data-k="'+esc(k)+'"'+(openFood.has(k)?' open':'')+' ontoggle="this.open?openFood.add(this.dataset.k):openFood.delete(this.dataset.k)">'+
+    '<summary><div class="grow"><b>'+esc(first.name)+'</b> ×'+total+' <span class="tag">'+list.length+' dates</span><br><small>Soonest: '+fdate(first.date)+' · '+left(d)+'</small></div><span class="chev">▾</span></summary>'+
+    '<div class="subs">'+list.map(i=>rowHtml(i,true)).join('')+'</div></details>'})}
+ else html=s.map(i=>rowHtml(i)).join('');
+ $('list').innerHTML=html||(items.length?'<p>Nothing matches your search.</p>':'<p>No food added yet.</p>');
  items.forEach(i=>{const d=days(i.date);if(d<0)gone++;else if(d<=warnD())soon++});$('sSoonLbl').textContent='within '+WARNTXT[warnD()];
  sTotal.textContent=items.length;sSoon.textContent=soon;sGone.textContent=gone}
 function drawMembers(){const owner=grp.owner===me.email;
