@@ -25,7 +25,7 @@ const MANIFEST = JSON.stringify({ name: "Food Date Tracker", short_name: "Food D
   background_color: "#f4f1ea", theme_color: "#2f5d3a",
   icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
           { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }] });
-const VERSION = "18";
+const VERSION = "19";
 const SESSION_TTL = 60 * 60 * 24 * 365; // stay logged in for a year, renewed whenever you use it
 
 export default {
@@ -414,6 +414,12 @@ button{background:var(--main);color:var(--on);border:0;cursor:pointer}button.gho
 .tabs button.on{background:var(--main);color:var(--on);border-color:var(--main)}
 details.help{max-width:760px;margin:10px auto;text-align:left;background:var(--card);border-radius:12px;padding:12px 16px;box-shadow:0 1px 3px #0002}
 details.help summary{cursor:pointer;font-weight:600;color:var(--main)}details.help h3{margin:14px 0 6px;font-size:15px}details.help ol{margin:0;padding-left:20px;line-height:1.6}
+.tour-block{position:fixed;inset:0;z-index:1000;background:transparent}
+.tour-hi{position:relative;z-index:1001!important;box-shadow:0 0 0 4px var(--main),0 0 0 200vmax rgba(0,0,0,.62)!important;border-radius:12px;transition:box-shadow .2s}
+.tabs.tour-hi{position:sticky}
+.tour-tip{position:fixed;left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:440px;z-index:1002;background:var(--card);color:var(--text);border-radius:14px;padding:16px;box-shadow:0 10px 30px #0006}
+.tour-tip h3{margin:0 0 6px;font-size:18px}.tour-tip p{margin:0 0 12px;line-height:1.45}.tour-tip .row{justify-content:space-between}
+.tour-tip small{color:var(--muted)}
 .modal{position:fixed;inset:0;background:#0006;display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}.modal[hidden]{display:none}.mbox{background:var(--card);border-radius:14px;padding:18px;width:100%;max-width:420px;box-shadow:0 10px 30px #0004}.mbox h3{margin:0 0 12px}.mbox label{display:block;font-weight:600;font-size:14px}.mbox label input{display:block;width:100%;margin:4px 0 6px;font-weight:normal}.mbox input,.mbox textarea{width:100%;margin-bottom:12px}.mbox .row{justify-content:flex-end}.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--main);color:var(--on);padding:12px 18px;border-radius:24px;box-shadow:0 4px 14px #0003;z-index:60;font-weight:600}.toast[hidden]{display:none}button.done{background:#3a9d4f!important;color:#fff!important}.thumbs{display:flex;gap:6px;flex-wrap:wrap}.thumbs img{width:56px;height:56px;object-fit:cover;border-radius:6px}@media(max-width:560px){form.add{grid-template-columns:1fr 70px}form.add .date{grid-column:1/3}}
 </style></head><body>
 <header><img src="/icon-192.png" alt="" width="36" height="36" style="border-radius:8px"><h1>Food Date Tracker</h1><small id="who"></small></header><main>
@@ -431,14 +437,14 @@ details.help summary{cursor:pointer;font-weight:600;color:var(--main)}details.he
 </div>
 
 <div id="app" hidden>
- <div class="card row">
+ <div class="card row" id="groupBar">
   <select id="groupSel" onchange="openGroup(this.value)" style="flex:1"></select>
   <button class="ghost" onclick="renameGroup()">✏️ Rename</button><button class="ghost" onclick="newGroupPrompt()">+ New group</button>
  </div>
  <div class="tabs"><button data-tab="food" onclick="showTab('food')">🥫 Food</button><button data-tab="add" onclick="showTab('add')">➕ Add</button><button data-tab="group" onclick="showTab('group')">👥 Group</button><button data-tab="settings" onclick="showTab('settings')">⚙️ Settings</button></div>
  <section data-tab="food">
- <div class="card stats"><div class="stat"><b id="sTotal">0</b>items</div><div class="stat"><b id="sSoon">0</b><span id="sSoonLbl">within 2 months</span></div><div class="stat"><b id="sGone">0</b>expired</div></div>
- <div class="card"><div class="row" style="margin-bottom:10px"><input id="search" placeholder="Search..." style="flex:2;min-width:140px" oninput="draw()">
+ <div class="card stats" id="statsCard"><div class="stat"><b id="sTotal">0</b>items</div><div class="stat"><b id="sSoon">0</b><span id="sSoonLbl">within 2 months</span></div><div class="stat"><b id="sGone">0</b>expired</div></div>
+ <div class="card" id="listCard"><div class="row" style="margin-bottom:10px"><input id="search" placeholder="Search..." style="flex:2;min-width:140px" oninput="draw()">
   <select id="sortSel" onchange="setSort(this.value)" style="flex:1;min-width:150px" title="Sort by">
    <option value="date">Sort: date (soonest first)</option><option value="date-late">Sort: date (latest first)</option>
    <option value="az">Sort: A to Z</option><option value="za">Sort: Z to A</option>
@@ -446,18 +452,18 @@ details.help summary{cursor:pointer;font-weight:600;color:var(--main)}details.he
   <div id="list"></div></div>
  </section>
  <section data-tab="add" hidden>
- <div class="card"><h2>Add food</h2><form class="add" id="f">
+ <div class="card" id="addCard"><h2>Add food</h2><form class="add" id="f">
   <input name="name" placeholder="Food (e.g. Baked beans)" required>
   <input name="qty" type="number" min="1" value="1" title="How many">
   <input name="date" class="date" type="date" required>
   <input name="notes" class="notes" placeholder="Notes (optional, e.g. top shelf)">
   <button>Add</button></form></div>
- <div class="card"><h2>📸 Add lots at once from photos</h2>
+ <div class="card" id="photoCard"><h2>📸 Add lots at once from photos</h2>
   <div class="col">
    <b>1. What food is it?</b>
    <input id="bFood" placeholder="e.g. Baked beans">
    <b>2. Pick all the photos of the dates</b>
-   <input id="bCam" type="file" accept="image/*" capture="environment" hidden onchange="addPhotos(this)"><input id="bGal" type="file" accept="image/*" multiple hidden onchange="addPhotos(this)"><div class="row"><button type="button" onclick="$('bCam').click()">📷 Take photo</button><button type="button" onclick="$('bGal').click()">🖼️ Choose from gallery</button><button type="button" class="ghost" onclick="clearPhotos()" id="bClear" hidden>Clear photos</button></div><div class="thumbs" id="bThumbs"></div>
+   <input id="bCam" type="file" accept="image/*" capture="environment" hidden onchange="addPhotos(this)"><input id="bGal" type="file" accept="image/*" multiple hidden onchange="addPhotos(this)"><div class="row" id="photoBtns"><button type="button" onclick="$('bCam').click()">📷 Take photo</button><button type="button" onclick="$('bGal').click()">🖼️ Choose from gallery</button><button type="button" class="ghost" onclick="clearPhotos()" id="bClear" hidden>Clear photos</button></div><div class="thumbs" id="bThumbs"></div>
    <div id="bStatus" class="msg"></div>
    <canvas id="bCanvas" style="max-width:100%;border-radius:8px;display:none"></canvas>
    <div class="row" id="bBtns" hidden>
@@ -474,25 +480,30 @@ details.help summary{cursor:pointer;font-weight:600;color:var(--main)}details.he
  </div>
  </section>
  <section data-tab="group" hidden>
- <div class="card"><h2>People in this group</h2>
+ <div class="card" id="peopleCard"><h2>People in this group</h2>
   <div id="members"></div>
-  <div class="row" style="margin-top:10px"><input id="addEm" type="email" placeholder="Their email" style="flex:1"><button onclick="addMember()">Add person</button></div>
+  <div class="row" style="margin-top:10px" id="addPersonRow"><input id="addEm" type="email" placeholder="Their email" style="flex:1"><button onclick="addMember()">Add person</button></div>
   <small>If they don't have an account yet, they'll get an email inviting them to sign up, and they'll join this group as soon as they do.</small>
   <div class="row" style="margin-top:10px"><button class="ghost" onclick="renameGroup()">Rename group</button><button class="ghost" onclick="leaveGroup()" id="leaveBtn">Leave group</button><button class="ghost" onclick="deleteGroup()" id="delBtn">Delete group</button></div>
   <div class="msg" id="gMsg"></div>
  </div>
  </section>
  <section data-tab="settings" hidden>
- <div class="card look"><h2>Look and feel</h2>
+ <div class="card" id="tutCard"><h2>🎓 Tutorial</h2>
+  <p style="margin:0 0 10px">Take a guided tour. It lights up each part of the site and explains what it does.</p>
+  <button onclick="startTour()" style="width:100%;margin-bottom:10px">▶ Start the full tour</button>
+  <div class="row" id="tourSecs"></div>
+ </div>
+ <div class="card look" id="lookCard"><h2>Look and feel</h2>
   <label>Light or dark</label><div class="modes" id="modes"></div>
   <label>Colour</label><div class="swatches" id="swatches"></div>
   <label>Font</label><div class="fonts" id="fonts"></div>
   <label for="sizeSel">Text size</label><select id="sizeSel" onchange="setLook('size',this.value)" style="width:100%"><option value="small">Small</option><option value="normal">Normal</option><option value="large">Large</option><option value="xl">Extra large</option></select>
   <small>Your choices are saved to your account, so they follow you onto other devices.</small>
  </div>
- <div class="card"><h2>My settings</h2>
+ <div class="card" id="settingsCard"><h2>My settings</h2>
   <label class="row"><input type="checkbox" id="alerts" onchange="saveAlerts()"> Email me when food is going out of date</label>
-  <div class="look">
+  <div class="look" id="remindBox">
   <label for="warnSel">Start emailing me when food is within</label>
   <select id="warnSel" style="width:100%" onchange="saveRemind()"><option value="7">1 week</option><option value="14">2 weeks</option><option value="30">1 month</option><option value="60">2 months</option><option value="90">3 months</option><option value="180">6 months</option></select>
   <label for="everySel">Then remind me</label>
@@ -512,17 +523,20 @@ details.help summary{cursor:pointer;font-weight:600;color:var(--main)}details.he
  <div class="col"><label>Food<input id="eName"></label><label>How many<input id="eQty" type="number" min="1"></label>
  <label>Date<input id="eDate" type="date"></label><label>Notes<input id="eNotes" placeholder="Optional"></label></div>
  <div class="row" style="margin-top:12px"><button class="ghost" id="eCancel">Cancel</button><button id="eSave">Save changes</button></div></div></div>
+<div class="tour-block" id="tourBlock" hidden></div>
+<div class="tour-tip" id="tourTip" hidden><small id="tourCount"></small><h3 id="tourTitle"></h3><p id="tourText"></p>
+ <div class="row"><button class="ghost" onclick="endTour()">Exit tour</button><div class="row"><button class="ghost" id="tourBack" onclick="tourGo(-1)">Back</button><button id="tourNext" onclick="tourGo(1)">Next</button></div></div></div>
 <div class="toast" id="toast" hidden></div>
 </main>
 <footer style="text-align:center;padding:10px 16px 30px;color:var(--muted)">
- <details class="help"><summary>📱 How to add this to your home screen</summary>
+ <details class="help" id="homeHelp"><summary>📱 How to add this to your home screen</summary>
   <p>Adding it to your home screen makes it open like an app, with the tin logo.</p>
   <button id="installBtn" hidden onclick="doInstall()">Install the app</button>
   <h3>iPhone or iPad (Safari)</h3><ol><li>Open food.jamietaylor.org in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (the square with an arrow pointing up).</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b> in the top corner.</li></ol>
   <h3>Android (Chrome)</h3><ol><li>Open food.jamietaylor.org in <b>Chrome</b>.</li><li>Tap the <b>⋮</b> menu in the top right.</li><li>Tap <b>Add to Home screen</b> (or <b>Install app</b>).</li><li>Tap <b>Add</b> / <b>Install</b>.</li></ol>
   <h3>Computer (Chrome or Edge)</h3><ol><li>Click the install icon at the right end of the address bar, or open the <b>⋮</b> menu.</li><li>Choose <b>Install Food Date Tracker</b> (in Chrome it may be under <b>Cast, save and share</b>).</li></ol>
  </details>
- <button class="ghost" onclick="checkUpdates()">Check for updates</button>
+ <button class="ghost" id="updBtn" onclick="checkUpdates()">Check for updates</button>
  <div id="upd" style="margin-top:8px;font-size:14px">Version __VERSION__</div>
 </footer>
 <script>
@@ -546,8 +560,8 @@ function showAuth(){tok='';localStorage.removeItem('ftok');$('app').hidden=true;
 function swapAuth(){signup=!signup;$('aName').hidden=!signup;$('authTitle').textContent=$('authBtn').textContent=signup?'Sign up':'Log in';
  $('authSwapText').textContent=signup?'Already have an account?':'No account yet?';$('authSwap').textContent=signup?'Log in':'Sign up';$('authErr').textContent=''}
 async function doAuth(){try{const d=await api(signup?'signup':'login',{name:$('aName').value,email:$('aEmail').value,password:$('aPw').value});
- tok=d.token;localStorage.setItem('ftok',tok);$('aPw').value='';start()}catch(e){$('authErr').textContent=e.message}}
-async function start(){showTab(localStorage.getItem('ftab')||'food');me=await api('me');$('auth').hidden=true;$('app').hidden=false;$('who').textContent=me.name;if(me.look){look=me.look;applyLook()}else if(look.theme||look.font||look.size)api('settings',{look}).catch(()=>{});$('alerts').checked=me.alerts;$('warnSel').value=me.warnDays;$('everySel').value=me.every;
+ tok=d.token;localStorage.setItem('ftok',tok);$('aPw').value='';await start();if(signup&&await modal({title:'Welcome! 👋',text:'Want a quick tour of how everything works? You can always find it again in Settings.',ok:'Show me around',cancel:'Not now'}))startTour()}catch(e){$('authErr').textContent=e.message}}
+async function start(){drawTourSecs();showTab(localStorage.getItem('ftab')||'food');me=await api('me');$('auth').hidden=true;$('app').hidden=false;$('who').textContent=me.name;if(me.look){look=me.look;applyLook()}else if(look.theme||look.font||look.size)api('settings',{look}).catch(()=>{});$('alerts').checked=me.alerts;$('warnSel').value=me.warnDays;$('everySel').value=me.every;
  if(!me.groups.find(g=>g.id===gid))gid=me.groups[0]?me.groups[0].id:'';drawGroups();if(gid)openGroup(gid)}
 function drawGroups(){$('groupSel').innerHTML=me.groups.map(g=>'<option value="'+g.id+'"'+(g.id===gid?' selected':'')+'>'+esc(g.name)+'</option>').join('')||'<option>No groups yet</option>'}
 async function openGroup(id){gid=id;localStorage.setItem('fgid',id);grp=await api('groups/'+id);draw();drawMembers()}
@@ -627,6 +641,53 @@ function drawLook(){const sw=document.getElementById('swatches');if(!sw)return;c
  document.getElementById('sizeSel').value=look.size||'normal'}
 function setLook(k,v){look[k]=v;applyLook();if(tok)api('settings',{look}).then(()=>toast('✓ Saved')).catch(()=>{})}
 applyLook();
+const TOUR={
+ food:{name:'🥫 Food list',steps:[
+  {tab:'food',el:'.tabs',t:'The tabs',x:'The site is split into four tabs: Food (your list), Add (putting food in), Group (who you share with) and Settings. Tap one to switch.'},
+  {tab:'food',el:'#groupBar',t:'Your groups',x:'Each group has its own food list. Pick which one you are looking at here. Use ✏️ Rename to change its name, or + New group to make another one, like one for each cupboard or house.'},
+  {tab:'food',el:'#statsCard',t:'Quick counts',x:'How much food is in this group, how much is getting close to its date, and how much has already gone out of date.'},
+  {tab:'food',el:'#search',t:'Search',x:'Type here to find a food quickly in a long list.'},
+  {tab:'food',el:'#sortSel',t:'Sorting',x:'Choose the order: soonest date first, A to Z, or by when it was added. Your choice is remembered on this device.'},
+  {tab:'food',el:'#list',t:'Your food',x:'Each food shows its date and how long is left. The colour tells you how urgent it is: green is fine, amber is getting close, orange is this week and red has gone out of date. 🔔 turns emails off for just that food, ✏️ edits it and ✓ Eaten ticks it off (it asks you first).'}]},
+ add:{name:'➕ Adding food',steps:[
+  {tab:'add',el:'#addCard',t:'Add one food',x:'Type the food, how many, the date and any notes (like where it is kept), then press Add. If you add exactly the same thing twice in a row, it checks you did not forget to change it.'}]},
+ photos:{name:'📸 Adding from photos',steps:[
+  {tab:'add',el:'#photoCard',t:'Add lots at once',x:'For a cupboard full of tins: take photos of all the dates and an AI reads them for you, so you do not have to type each one.'},
+  {tab:'add',el:'#bFood',t:'1. Name the food',x:'Type what the food is first, like Baked beans. Do one type of food per batch.'},
+  {tab:'add',el:'#photoBtns',t:'2. Add the photos',x:'Take photos with the camera or choose them from your gallery. They are joined into one numbered collage.'},
+  {tab:'add',el:'#bPaste',t:'3 and 4. Ask an AI, paste its answer',x:'Copy the collage and the AI instructions into an AI like Claude or ChatGPT, then paste its answer here. You will see a preview, then press Add all.'}]},
+ group:{name:'👥 Groups and people',steps:[
+  {tab:'group',el:'#peopleCard',t:'Who is in this group',x:'Everyone here can see and change this food list, and gets reminder emails for it. The person who made the group is the owner.'},
+  {tab:'group',el:'#addPersonRow',t:'Add someone',x:'Type their email and press Add person. If they do not have an account yet, they get an invite and join as soon as they sign up.'}]},
+ remind:{name:'📧 Reminder emails',steps:[
+  {tab:'settings',el:'#settingsCard',t:'Your reminders',x:'Turn reminder emails on or off for yourself. Everyone in a group chooses their own settings.'},
+  {tab:'settings',el:'#remindBox',t:'When and how often',x:'Choose how long before the date your emails start, and how often they repeat. They keep coming until the food is ticked off as eaten, or you tap 🔔 on it.'}]},
+ look:{name:'🎨 Look and feel',steps:[
+  {tab:'settings',el:'#lookCard',t:'Make it yours',x:'Switch between light and dark, pick a colour, a font and a text size. Your choices follow your account onto other devices.'}]},
+ home:{name:'📱 Home screen and updates',steps:[
+  {tab:'food',el:'#homeHelp',open:true,t:'Put it on your home screen',x:'Open this for step by step instructions to add the tracker to your phone home screen, so it opens like an app.'},
+  {tab:'food',el:'#updBtn',t:'Check for updates',x:'When the site gets new features, press this to load the newest version.'}]}};
+let tour=null;
+function drawTourSecs(){const el=$('tourSecs');if(!el||el.childElementCount)return;
+ el.innerHTML=Object.entries(TOUR).map(([k,v])=>'<button class="ghost" style="flex:1 1 45%" onclick="startTour(&quot;'+k+'&quot;)">'+v.name+'</button>').join('')}
+function startTour(sec){const keys=sec?[sec]:Object.keys(TOUR);const steps=[];keys.forEach(k=>TOUR[k].steps.forEach(s=>steps.push(s)));
+ tour={steps,i:0,back:document.querySelector('section[data-tab]:not([hidden])')?.dataset.tab||'food'};$('tourBlock').hidden=false;$('tourTip').hidden=false;tourShow()}
+function tourClear(){document.querySelectorAll('.tour-hi').forEach(e=>e.classList.remove('tour-hi'))}
+function tourShow(){tourClear();const st=tour.steps[tour.i];showTab(st.tab);
+ const el=document.querySelector(st.el);if(st.open&&el)el.open=true;
+ $('tourCount').textContent='Step '+(tour.i+1)+' of '+tour.steps.length;$('tourTitle').textContent=st.t;$('tourText').textContent=st.x;
+ $('tourBack').hidden=tour.i===0;$('tourNext').textContent=tour.i===tour.steps.length-1?'Finish':'Next';
+ if(!el){return}el.classList.add('tour-hi');el.scrollIntoView({block:'center',behavior:'smooth'});
+ setTimeout(tourPlace,350)}
+function tourPlace(){if(!tour)return;const el=document.querySelector('.tour-hi'),tip=$('tourTip');if(!el)return;
+ const r=el.getBoundingClientRect(),vh=innerHeight;
+ if(r.top+r.height/2<vh/2){tip.style.top='';tip.style.bottom='12px'}else{tip.style.bottom='';tip.style.top='12px'}}
+function tourGo(d){if(!tour)return;const n=tour.i+d;if(n>=tour.steps.length){endTour(true);return}if(n<0)return;tour.i=n;tourShow()}
+function endTour(done){if(!tour)return;tourClear();$('tourBlock').hidden=true;$('tourTip').hidden=true;
+ const st=tour.steps[tour.i];if(st&&st.open){const el=document.querySelector(st.el);if(el)el.open=false}
+ showTab(done?'settings':tour.back);tour=null;if(done)toast('🎓 Tour finished!')}
+addEventListener('keydown',e=>{if(!tour)return;if(e.key==='Escape')endTour();if(e.key==='ArrowRight')tourGo(1);if(e.key==='ArrowLeft')tourGo(-1)});
+addEventListener('resize',()=>tour&&tourPlace());
 const NL=String.fromCharCode(10);let bulkRows=[],photos=[];
 function modal(o){return new Promise(res=>{$('mTitle').textContent=o.title||'';$('mText').textContent=o.text||'';$('mText').hidden=!o.text;
  const inp=$('mInput'),ar=$('mArea');inp.hidden=!o.input;ar.hidden=!o.area;inp.value=o.value||'';inp.placeholder=o.placeholder||'';ar.value=o.area||'';
